@@ -112,3 +112,9 @@ Use the selected language for all section headers. Translate using this table:
 | (empty) | (empty) | (empty) | (empty) | (empty) |
 | Title | Title | Título | Tytuł | Titel |
 | Summary | Summary | Resumen | Podsumowanie | Zusammenfassung |
+| PRs, merge in this order | PRs, merge in this order | PRs, fusionar en este orden | PR-y, merguj w tej kolejności | PRs, in dieser Reihenfolge mergen |
+| Note | Note | Atención | Uwaga | Hinweis |
+| Decision | Decision | Decisión | Decyzja | Entscheidung |
+| Proposed comment | Proposed comment | Comentario propuesto | Proponowany komentarz | Kommentarvorschlag |
+
+`TLDR` and `JIRA` stay as they are in every language. For a single pull request, use `PR` without the merge order.

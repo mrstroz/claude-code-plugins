@@ -1,6 +1,6 @@
 ---
 name: jira-daily-summary
-description: Generate a daily JIRA summary with intelligent triage and ABCDE priority classification. Groups tasks into Action Needed, Ready to Proceed, and Info categories with actionable summaries. Creates optional Claude Code todo lists for follow-up. Use when the user wants a daily standup summary, task triage, daily review, morning briefing, sprint check-in, or wants to know what needs attention in JIRA today. Triggers on any request mentioning daily summary, standup prep, triage, daily review, morning briefing, what needs my attention, sprint status check, or daily JIRA report.
+description: Generate a daily JIRA summary with intelligent triage and ABCDE priority classification. Groups tasks into Action Needed, Ready to Proceed, and Info categories with actionable summaries. Then offers to go through the tasks one at a time, most important first — each as a card with a TLDR, the JIRA link, the pull request links, the decision to make and a ready comment to approve. Use when the user wants a daily standup summary, task triage, daily review, morning briefing, sprint check-in, or wants to know what needs attention in JIRA today. Triggers on any request mentioning daily summary, standup prep, triage, daily review, morning briefing, what needs my attention, sprint status check, or daily JIRA report.
 model: opus
 ---
 
@@ -16,8 +16,8 @@ Generate a prioritized daily summary of JIRA tasks with intelligent triage into 
 4. **Triage into 3 groups** — Classify each task as Action Needed, Ready to Proceed, or Info
 5. **ABCDE classification** — Assign priority letter A-E to each task and sort within groups
 6. **Generate summary** — Produce text overview and three prioritized tables
-7. **Todo list creation** — Optionally create Claude Code todos for follow-up
-8. **Process tasks** — Work through todos one by one: show expanded summary, ask for action, propose and send a JIRA comment
+7. **Offer the walk-through** — Build the queue, most important first, and ask whether to start
+8. **Process tasks** — One card per task: TLDR, links, pull requests, decision, proposed comment; act on the answer, show the next card
 
 ---
 
@@ -193,96 +193,100 @@ Action Needed is never condensed — every item there deserves individual attent
 
 ---
 
-## Todo List Creation (Step 7)
+## Offer the Walk-Through (Step 7)
 
-After presenting the summary, use `AskUserQuestion` with header "Todo list":
+Build the queue from the triage, not from the printed tables — a task folded into a condensed `C-E` row still needs its turn:
 
-- **Create todos for Action Needed** (Recommended)
-- **Create todos for Ready to Proceed**
-- **Create todos for both groups**
-- **Skip**
+1. **Action Needed**, A to E
+2. **Ready to Proceed**, nearest release first, tasks without a version last, A to E within each
 
-If the user selects a group, use `TaskCreate` for each task in the selected group(s):
+Leave Info out. Where one task has to land before another, keep that order even against the letters.
 
-- **subject**: `{ABCDE} — {PROJ-KEY}: {title}` (e.g., `A — SF-234: Fix payment callback timeout`)
-- **description**: Include the task key, title, full summary from the table, and: "Full issue data (description + comments) is available in the fetched JSON file — no need to re-fetch from JIRA."
-- **activeForm**: `Working on {PROJ-KEY}` (e.g., `Working on SF-234`)
+Always end the summary by asking, in plain text, whether to go through the tasks one by one, and name the first: "Do you want to go through the tasks one by one, starting with SF-234?". The user may narrow the queue ("only 4.2.0") or start elsewhere; follow that.
 
-After creating todos, confirm how many were created and for which group(s). Then proceed to Step 8.
+If `TaskCreate` is available, create one todo per queued task (subject `{ABCDE} — {PROJ-KEY}: {title}`) once the user agrees, and close each as it is settled. Without it, the `n/N` counter on the cards is enough.
 
 ---
 
 ## Process Tasks (Step 8)
 
-Work through the todo list one task at a time. For each task, repeat the following cycle:
+Show one card, stop, and wait for the answer. One task per message is what lets the user clear a long list with short replies.
 
-### 8a. Load Issue Data
+Write the card as ordinary text and ask in ordinary text. An `AskUserQuestion` window covers the text above it, so the user is asked to approve something whose links and comment they cannot see.
 
-Read the issue data from the JSON file fetched in Step 3. The file contains full description and up to 50 comments in plaintext — sufficient for task processing without additional API calls.
+### 8a. Prepare the Card
 
-Find the issue by its `key` in the `issues` array.
+Take the description and comments from the JSON file fetched in Step 3. The walk-through can run for an hour, so when the card answers somebody's question, read the thread again with `get-issue {KEY} --with-comments 5` — the question may already have an answer.
 
-### 8b. Display Task Card
+Collect the pull requests from the description and comments. When several generations are linked (one to the dev branch, a later one to QA), use those from the latest comment that says the work is ready, and follow its pointer when the merge order sits in an older one. When that comment links no pull request, show the branch it names and the newest pull request in the thread. Say so on the card when the order or the target branch is not stated, rather than guessing. Conflict and merge states come from comments and may be a day old, so present them that way.
 
-Present the task as a heading with the expanded summary below it:
+### 8b. Show the Card
 
-**[PROJ-123]({url}) — {title}**
+Every task gets the same card, whether it waits for a merge or for a decision, so the user always knows where to look:
 
-{expanded summary}
+```markdown
+## {n}/{N}: {PROJ-KEY}
 
-The expanded summary should be 2-3x more detailed than the table summary (~60-90 words). Include:
-- Current situation and status
-- Key recent comments (who said what, when)
-- Blockers or dependencies if any
-- Context from the description that is relevant to the next action
+**TLDR:** {what the task changes and why, 1-2 sentences}
 
-### 8c. Ask for Action
+**JIRA:**
+{full url}
 
-Use `AskUserQuestion` (header: "Action") with options contextual to the task's triage group and status. Examples:
+**PRs, merge in this order:**
+1. {repository}: {full url}
+2. {repository}: {full url}
 
-**Action Needed tasks:**
-- Review and respond to the team's question
-- Unblock — provide the requested input
-- Reassign to someone better suited
-- Skip — handle later
+**Note:** {what can go wrong or has to happen around the merge: a command, a dependency, a conflict; production steps only when they need attention now}
 
-**Ready to Proceed tasks:**
-- Approve and move forward (merge, deploy, close)
-- Request changes before proceeding
-- Reassign to someone else
-- Skip — handle later
+**Decision:** {who asks what, in one sentence}
+1. {option} (recommended, because {reason})
+2. {option}
 
-Adapt options based on what the task actually needs — these are examples, not a fixed list.
+**Proposed comment:**
+> {comment, ready to send}
 
-### 8d. Propose JIRA Comment
+{one question that names everything a "yes" will do}
+```
 
-Based on the user's chosen action, draft a JIRA comment in the language selected in Step 1. Present the draft as plain text:
+- **TLDR and JIRA** are on every card. Print addresses in full on their own line, not behind a link text, so they can be clicked in any terminal.
+- **PRs, Note, Decision** appear only when there is something to put there. When one task holds several open questions, number the questions and letter the options (1a, 1b, 2a), so the user can answer "1a, 2b".
+- **Proposed comment** is on the card from the start. For a decision, write it for the recommended option, so agreeing takes one word. When no comment is needed, say so and name the next step instead.
+- **The question** states preconditions and effects together: "Are the PRs merged, and may I post this comment in SF-301?" A plain "ok, send it" answers the whole question, the merge included, which is why the merge has to be named in it.
 
-**JIRA Comment Draft — please review:**
+Translate the labels with [references/format.md](references/format.md). Both kinds of card are shown filled in in [references/example.md](references/example.md).
 
-{comment content}
+### 8c. Write the Comment
 
-Confirm to send, or let me know what to change.
+- Use the language of the issue thread, even when the summary is in another one — the team reads the comment, the user reads the card
+- Answer what was asked and nothing beside it; name the person who has to act next with `@[Firstname Lastname]`
+- State the decision, not how it was reached
+- Match the tone of the thread
 
-Writing rules:
-- Use the language selected in Step 1 for the entire comment
-- Be direct — state the decision or response, not the process of arriving at it
-- Use domain terminology from the JIRA issue
-- Match tone to context — urgent issues get direct language, discussions get collaborative tone
+### 8d. Act on the Answer
 
-### 8e. Send Comment and Advance
+- **Agreement** — post the comment as shown.
+- **Agreement with a change** ("yes, but add that…") — make the change, post it, and show the final text in the confirmation.
+- **Another option, or a new decision** — show the rewritten comment and ask again, because the user has not seen that text yet.
+- **Skip or wait** — post nothing, change nothing, and keep the task for the closing list.
 
-After the user confirms (or edits and confirms) the comment:
+Write the comment to a file, since newlines, quotes and backticks break in a shell argument:
 
-1. Write the confirmed text to a file — comments contain newlines, quotes and backticks, and a shell argument is where that breaks:
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/skills/jira-api/scripts/jira.mjs" \
+  add-comment "${ISSUE_KEY}" --body-file "/tmp/jira-daily-comment.md"
+```
 
-   ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/skills/jira-api/scripts/jira.mjs" \
-     add-comment "${ISSUE_KEY}" --body-file "/tmp/jira-daily-comment.md"
-   ```
+Mention syntax and the rest of the dialect: `${CLAUDE_PLUGIN_ROOT}/skills/jira-api/references/markdown.md`.
 
-   The script converts the Markdown to the tracker's rich-text format and prints the comment id and a link; show the link. To mention somebody, write `@[Firstname Lastname]` in the body — see `${CLAUDE_PLUGIN_ROOT}/skills/jira-api/references/markdown.md`.
-2. Mark the current todo as completed via `TaskUpdate` (status: `completed`)
-3. Move to the next task in the todo list and repeat from Step 8a
+Change a status or an assignee only when the user asks for it (`transition-issue`, `update-issue --assignee`). Once they have asked on one card, include the same change in the question on later cards with the same next step (another merge, say, but not a task that still waits for a branch update), so they do not have to repeat it.
 
-If the user chose "Skip" in Step 8c, mark the todo as completed without sending a comment and move to the next task.
+Then, in one message, confirm the finished task in one line — what changed, with the link to the comment — and show the next card.
+
+### 8e. Close the List
+
+After the last card, or when the user stops, finish with a short list, each line with its full link:
+
+- how many tasks were settled
+- what was skipped or is waiting, and for whom
+- what the user took on during the walk-through (a promise made in a comment, a setting to change)
+- what others were asked to do

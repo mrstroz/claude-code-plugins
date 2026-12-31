@@ -44,47 +44,70 @@ You have 2 tasks needing immediate action, 4 tasks ready to proceed, and 5 infor
 
 ---
 
-## Example Todo List Output
+## Example Walk-Through (Step 8)
 
-If the user selects "Create todos for Action Needed", two todos are created:
+The summary ends with "Do you want to go through the tasks one by one, starting with SF-234?" and the user says yes. The queue holds the 2 Action Needed tasks, then the 4 Ready to Proceed.
 
-**Todo 1:**
-- Subject: `A — SF-234: Fix payment callback timeout`
-- Description: `Blocker since yesterday — Anna and Piotr on QA are blocked on checkout regression testing, waiting for your hotfix. Deploy fix branch to staging so QA can resume. Re-read the full JIRA task via getJiraIssue before starting work.`
-- ActiveForm: `Working on SF-234`
+### A card with a decision
 
-**Todo 2:**
-- Subject: `B — SF-289: Order API rate limiting`
-- Description: `Maria asked you to review the rate limit config changes 2h ago. She needs your sign-off before merging to main. Review and respond. Re-read the full JIRA task via getJiraIssue before starting work.`
-- ActiveForm: `Working on SF-289`
-
----
-
-## Example Task Processing (Step 9)
-
-Processing starts with the first todo (SF-234):
-
-### Task Card
-
-> **[SF-234](https://shopflow.atlassian.net/browse/SF-234) — Fix payment callback timeout**
+> ## 1/6: SF-234
 >
-> The payment callback from Stripe is timing out after 30 seconds on high-traffic orders. This has been a Blocker since yesterday — the QA team (Anna, Piotr) cannot complete checkout regression testing for release 4.2.0. Jan investigated and confirmed the issue is in the webhook handler's retry logic. Maria commented 3h ago: "QA is fully blocked on this, can you deploy the fix to staging today?" The fix branch `fix/SF-234-callback-timeout` is ready but needs your review before merge.
-
-### AskUserQuestion — Action
-
-- Review the fix branch and approve for merge (Recommended)
-- Request changes on the fix branch
-- Reassign to Jan to deploy directly
-- Skip — handle later
-
-*User selects: "Review the fix branch and approve for merge"*
-
-### JIRA Comment Draft
-
-> **JIRA Comment Draft — please review:**
+> **TLDR:** On busy days the payment callback times out after 30 seconds, so paid orders stay unpaid in the shop. The fix gives the callback more time and retries it.
 >
-> Reviewed the fix in `fix/SF-234-callback-timeout`. The retry logic change looks correct — increasing the timeout to 60s and adding exponential backoff should resolve the issue. Merging to main and deploying to staging now. QA can resume checkout testing within the hour.
+> **JIRA:**
+> https://shopflow.atlassian.net/browse/SF-234
 >
-> Confirm to send, or let me know what to change.
+> **PR:**
+> 1. API: https://github.com/shopflow/api/pull/812
+>
+> **Note:** Anna and Piotr cannot finish checkout testing for 4.2.0 until this is on staging.
+>
+> **Decision:** Jan asks whether to deploy the fix to staging today or wait for the new retry queue.
+> 1. Deploy today (recommended, because QA is blocked and the queue can follow separately)
+> 2. Wait for the retry queue
+>
+> **Proposed comment:**
+> > @[Jan Nowak] Please deploy the fix to staging today. The retry queue can go in a separate task.
+>
+> Do you agree with option 1, and may I post this comment in SF-234?
 
-*User confirms → comment posted with `jira.mjs add-comment` → todo marked completed → move to SF-289*
+*User: "yes, but ask him to tell Anna when it's there" → the sentence is added, the comment is posted, and the confirmation above the next card shows its final text.*
+
+### A card ready to merge
+
+> SF-289 done, comment posted: https://shopflow.atlassian.net/browse/SF-289?focusedCommentId=20421
+>
+> ## 3/6: SF-301
+>
+> **TLDR:** Product pages load faster on phones, because images are resized before they are sent.
+>
+> **JIRA:**
+> https://shopflow.atlassian.net/browse/SF-301
+>
+> **PRs, merge in this order:**
+> 1. API: https://github.com/shopflow/api/pull/820
+> 2. Storefront: https://github.com/shopflow/storefront/pull/431
+>
+> **Note:** old images stay in the cache until `php yii cache/flush` runs on staging.
+>
+> **Proposed comment:**
+> > Merged to staging
+> >
+> > @[Jan Nowak] please run `php yii cache/flush` on staging
+>
+> Are both PRs merged, and may I post this comment in SF-301?
+
+*User: "merged, send it, and move it to Testing" → comment posted, status changed. The next card of this kind asks: "Is the PR merged, and may I post this comment in SF-315 and move it to Testing?"*
+
+### The closing list
+
+> That was the last task. 5 of 6 are settled.
+>
+> **Waiting:**
+> - SF-356, on hold at your request: https://shopflow.atlassian.net/browse/SF-356
+>
+> **On your side:**
+> - Create the task for the retry queue: https://shopflow.atlassian.net/browse/SF-234
+>
+> **Asked of others:**
+> - Jan flushes the cache on staging: https://shopflow.atlassian.net/browse/SF-301

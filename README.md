@@ -22,7 +22,7 @@ JIRA over the REST API v3, from ticket creation to release paperwork.
 | `jira-task` | Turns a described feature, bug or improvement into a well-structured ticket, drafted for review before it is sent |
 | `jira-feedback` | Writes and posts a comment on an existing issue, in whatever language the thread is already using |
 | `jira-fetch` | Downloads issues into minimal JSON so other skills read them without burning tokens on MCP |
-| `jira-daily-summary` | Morning triage: what needs action, what is ready to go, what is only information |
+| `jira-daily-summary` | Morning triage: what needs action, what is ready to go, what is only information — then a walk through the tasks one card at a time |
 | `jira-release-notes` | Business-facing feature overview for a single version |
 | `jira-roadmap` | Condensed multi-version roadmap for the whole project |
 | `jira-testing-release` | Test scenarios for a release, built from issue descriptions plus a git diff |
